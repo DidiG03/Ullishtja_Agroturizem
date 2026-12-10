@@ -30,6 +30,10 @@
     "traces": {
       "enabled": true,
       "head_sampling_rate": 1
-    }
+    },
+    // /api/google-reviews calls the Places API with the key in the query
+    // string. Fetch spans record url.full and url.query. Strip query strings
+    // from logs and traces so that key is not stored.
+    "redact_query_string": true
   }
 }
