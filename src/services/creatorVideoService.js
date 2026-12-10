@@ -1,10 +1,10 @@
-import { upload } from '@vercel/blob/client';
 import apiClient from '../utils/apiClient';
 import { getApiAuthHeader } from '../utils/apiAuth';
 
-const useDirectBlob =
-  process.env.NODE_ENV === 'production' ||
-  process.env.REACT_APP_USE_PRODUCTION_API === 'true';
+// One request through the Worker stays under Cloudflare's upload limit.
+// Larger clips are sent in 8 MB parts to R2 multipart upload.
+const SINGLE_UPLOAD_LIMIT = 80 * 1024 * 1024;
+const PART_SIZE = 8 * 1024 * 1024;
 
 async function uploadWithXhr(url, file, onProgress) {
   const authHeader = await getApiAuthHeader();
@@ -84,22 +84,78 @@ class CreatorVideoService {
   }
 
   async uploadFile(file, onProgress) {
-    if (useDirectBlob) {
-      onProgress?.({ percent: 5, loaded: 0, total: file.size, indeterminate: true });
-      const blob = await upload(`creators/${file.name}`, file, {
-        access: 'public',
-        handleUploadUrl: `${apiClient.baseUrl}/api/creator-videos?resource=blob`,
-      });
-      onProgress?.({ percent: 100, loaded: file.size, total: file.size });
-      return { url: blob.url, filename: blob.pathname };
+    if (file.size > SINGLE_UPLOAD_LIMIT) {
+      return uploadMultipart(file, onProgress);
     }
-
     return uploadWithXhr(
       `${apiClient.baseUrl}/api/creator-videos?resource=upload`,
       file,
       onProgress
     );
   }
+}
+
+async function uploadMultipart(file, onProgress) {
+  const authHeader = await getApiAuthHeader();
+  const createdResponse = await fetch(`${apiClient.baseUrl}/api/creator-videos?resource=multipart`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeader },
+    body: JSON.stringify({
+      action: 'create',
+      filename: file.name,
+      contentType: file.type || 'video/mp4',
+    }),
+  });
+  const created = await createdResponse.json();
+  if (!createdResponse.ok || !created.success) {
+    throw new Error(created.error || 'Could not start the upload');
+  }
+
+  const { key, uploadId } = created.data;
+  const parts = [];
+  let offset = 0;
+  let partNumber = 1;
+  try {
+    while (offset < file.size) {
+      const chunk = file.slice(offset, Math.min(offset + PART_SIZE, file.size));
+      const partResponse = await fetch(
+        `${apiClient.baseUrl}/api/creator-videos?resource=multipart&key=${encodeURIComponent(key)}&uploadId=${encodeURIComponent(uploadId)}&partNumber=${partNumber}`,
+        { method: 'PUT', headers: authHeader, body: chunk }
+      );
+      const partResult = await partResponse.json();
+      if (!partResponse.ok || !partResult.success) {
+        throw new Error(partResult.error || 'Upload failed');
+      }
+      parts.push(partResult.data);
+      offset += chunk.size;
+      partNumber += 1;
+      onProgress?.({
+        percent: Math.min(99, Math.round((offset / file.size) * 100)),
+        loaded: offset,
+        total: file.size,
+        stage: 'upload',
+      });
+    }
+  } catch (error) {
+    await fetch(`${apiClient.baseUrl}/api/creator-videos?resource=multipart`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeader },
+      body: JSON.stringify({ action: 'abort', key, uploadId }),
+    }).catch(() => {});
+    throw error;
+  }
+
+  const doneResponse = await fetch(`${apiClient.baseUrl}/api/creator-videos?resource=multipart`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeader },
+    body: JSON.stringify({ action: 'complete', key, uploadId, parts, size: file.size }),
+  });
+  const done = await doneResponse.json();
+  if (!doneResponse.ok || !done.success) {
+    throw new Error(done.error || 'Upload failed');
+  }
+  onProgress?.({ percent: 100, loaded: file.size, total: file.size, stage: 'save' });
+  return done.data;
 }
 
 const creatorVideoService = new CreatorVideoService();

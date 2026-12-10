@@ -42,27 +42,37 @@ Names only. Copy the values from the Vercel project (`ullishtja-agroturizem`). D
 
 The menu pages embed the live menu while it is still reachable. Build before the Vercel API is turned off, or set `PRERENDER_MENU_URL` to a host that still serves `GET /api/menu-complete`. If that fetch fails, the pages are still written and the browser loads the menu from the API later.
 
-**Worker variables** (dashboard, or `npx wrangler secret put <NAME>`). Used by `/api/google-reviews`. If the Google names are unset, that route returns the same mock quotes the Vercel function returns when it is unconfigured.
+**Worker secrets** (dashboard, or `npx wrangler secret put <NAME>`). Copy the values from the Vercel project. Do not invent new ones.
+
+Database and admin. Production is Neon Postgres. The checked-in migration script calls the production URL "the current Neon connection string", and `example.env` shows the same kind of `postgresql://` URL (not `prisma://` Accelerate and not Supabase). The Worker uses `@prisma/adapter-neon`, which speaks Neon's WebSocket driver and still supports the interactive transactions the menu import uses. `connection_limit` and `pool_timeout` on the URL are Prisma engine settings and are removed before the driver sees the string.
+
+- `DATABASE_URL` — the Vercel `DATABASE_URL` (postgresql://)
+- `CLERK_SECRET_KEY` — Vercel `CLERK_SECRET_KEY`
+- `ADMIN_USER_IDS` — Vercel `ADMIN_USER_IDS` (comma-separated Clerk user ids). This is separate from the build-time `REACT_APP_ADMIN_USER_IDS`
+
+Google reviews. If these are unset, `/api/google-reviews` returns the same mock quotes the Vercel function returns when it is unconfigured.
 
 - `GOOGLE_BUSINESS_ACCOUNT_ID`
 - `GOOGLE_BUSINESS_LOCATION_ID`
 - `GOOGLE_OAUTH_CLIENT_ID`
 - `GOOGLE_OAUTH_CLIENT_SECRET`
 - `GOOGLE_OAUTH_REFRESH_TOKEN`
-- `GOOGLE_PLACE_ID`
+- `GOOGLE_PLACE_ID` (or the build-time `REACT_APP_GOOGLE_PLACE_ID`)
 - `GOOGLE_PLACES_API_KEY`
 - `GOOGLE_REVIEWS_MAX` (optional, default 50)
 
-`API_ORIGIN` is optional. See the API section.
+**R2 binding, not a secret.** `wrangler.jsonc` binds `UPLOADS` to the bucket `ullishtja-uploads`. Create that bucket in the Cloudflare dashboard (or `npx wrangler r2 bucket create ullishtja-uploads`) before the first real deploy. Do not put the bucket contents in git. New uploads are served at `/uploads/…`.
 
-**Still required only if you run the Node API** (`server/index.js` / the old Vercel functions). Not read by the static Worker:
+The one-off copy script also needs an R2 S3 API token and the Vercel Blob token. The Worker itself does not read these:
 
-- `DATABASE_URL`
-- `CLERK_SECRET_KEY`
-- `ADMIN_USER_IDS`
+- `BLOB_READ_WRITE_TOKEN` — from Vercel, so the script can list and download existing blobs
+- `R2_ACCESS_KEY_ID`
+- `R2_SECRET_ACCESS_KEY`
+- `R2_ENDPOINT` — `https://<account-id>.r2.cloudflarestorage.com`
+- `R2_BUCKET` (optional, defaults to `ullishtja-uploads`)
+
+**Not used by the Worker.** Leave them on Vercel only if you still run the local Node scripts (`server/index.js`, admin user creation):
 - `ALLOWED_ORIGINS`
-- `BLOB_READ_WRITE_TOKEN`
-- `NODE_ENV`
 - `PORT`
 - `TWILIO_ACCOUNT_SID`
 - `TWILIO_AUTH_TOKEN`
@@ -80,34 +90,33 @@ The menu pages embed the live menu while it is still reachable. Build before the
 
 ## APIs
 
-These routes do not need the database and are served by the Worker:
+The Worker runs the same handlers as Vercel. There is no separate Node host and no `API_ORIGIN` proxy.
 
 | Path | Behavior |
 | --- | --- |
-| `GET /api/health` | Same JSON health check as `api/health.js` |
-| `GET /api/google-reviews` | Same Google Business Profile / Places / mock fallback as `api/google-reviews.js` |
-| `GET /sitemap.xml` | Static file written at build time |
-| `GET /api/sitemap` | Same XML as `/sitemap.xml` (the old rewrite) |
+| `GET /api/health` | Health check |
+| `GET /api/google-reviews` | Google reviews, cached for one day when the call succeeds |
+| `GET /sitemap.xml` and `GET /api/sitemap` | The sitemap written at build time |
+| `/api/menu-complete` | Public menu read; admin writes. Same handler as Vercel |
+| `/api/reservations` and `/api/reservations-complete` | Admin-only, same handler |
+| `/api/blog` | Same handler |
+| `POST /api/blog/upload` | Stores the image in R2 and returns `/uploads/blog/…` |
+| `/api/creator-videos` | Same list/create/update/delete handler |
+| `POST /api/creator-videos?resource=upload` | Stores a video up to 80 MB in R2 |
+| `/api/creator-videos?resource=multipart` | R2 multipart upload for larger clips, up to 1 GB |
+| `/api/pos` and `/api/pos-menu` | Same POS handler (the old rewrite) |
+| `GET /uploads/…` | The object in the `ullishtja-uploads` bucket |
 
-`/blog` redirects are static. The public reservation form in `src/App.js` is commented out. The contact section is a `https://wa.me/355684090405` link, not a POST. Admin login, the dashboard, menu editing, blog upload, creator-video upload, and POS are forms that call `/api`.
+`sharp` does not run in Workers, so blog images are stored as uploaded instead of re-encoded. `formidable` is not used on the Worker; multipart bodies are read with `request.formData()`, and large videos are uploaded in parts so a single request stays under Cloudflare's body limit. A single request on a Free or Pro zone cannot carry a 1 GB video.
 
-These Vercel functions use Prisma against PostgreSQL. Uploads also use Vercel Blob, `formidable`, and `sharp`. That stack does not run inside a Worker (the Prisma engine and `sharp` are native, and Blob is a Vercel API). They are not rewritten as Worker code.
-
-- `api/menu-complete.js` (public menu read and admin writes)
-- `api/reservations-complete.js` (also mounted at `/api/reservations`)
-- `api/blog.js` and `api/blog/upload.js`
-- `api/creator-videos.js`
-- `api/pos.js` (Vercel rewrites `/api/pos-menu` here; `server/vercelRoutes.js` already mounts both paths on the Node server)
-
-Minimal alternative: keep using that Node server. `server/index.js` already mounts the same handlers for local development. On a Node host that can reach `DATABASE_URL` (and `BLOB_READ_WRITE_TOKEN` for uploads):
+Existing `blob.vercel-storage.com` URLs stay in the database until you run the copy. After Vercel pauses, those public URLs can stop working. `scripts/migrate-blob-to-r2.mjs` lists every Blob, copies it into `ullishtja-uploads` under the same path, and with `--rewrite` points the database at `/uploads/…`, which this Worker serves. It reads `.env.migrate` and is not run by the build.
 
 ```bash
-npm run server:prod
+node scripts/migrate-blob-to-r2.mjs            # copy files only
+node scripts/migrate-blob-to-r2.mjs --rewrite  # copy, then update URLs
 ```
 
-Then set the Worker variable `API_ORIGIN` to that origin, with no path (`https://your-node-host.example`). The Worker proxies every `/api/*` request it does not handle itself. Leave `API_ORIGIN` unset and those routes return HTTP 501 JSON. The public menu still shows the copy embedded at build time when the refetch fails. Creator videos and the admin dashboard do not, until the proxy is set.
-
-There is no cron, middleware, or image-optimization route in this repo.
+The public reservation form in `src/App.js` is commented out. The contact section is a WhatsApp link, not a POST. There is no cron and no image-optimization route.
 
 ## Custom domains and DNS
 

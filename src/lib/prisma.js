@@ -1,32 +1,73 @@
 import { PrismaClient } from '@prisma/client';
+import { PrismaNeon } from '@prisma/adapter-neon';
 
-function withPoolSettings(url) {
+// The production database is Neon (postgresql:// connection string; see
+// scripts/migrate-blob-to-r2.mjs). The Rust query engine does not run in
+// workerd, so the Worker uses Neon's WebSocket driver through this adapter.
+// That driver supports the interactive transactions the menu import uses.
+function isWorker() {
+  return typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers';
+}
+
+// connection_limit and pool_timeout are settings for the Rust engine's pool.
+// node-postgres forwards unknown query parameters to Postgres, which rejects them.
+export function pgConnectionString(url) {
   if (!url) return url;
-  const extras = [];
-  if (!/[?&]connection_limit=/.test(url)) extras.push('connection_limit=5');
-  if (!/[?&]pool_timeout=/.test(url)) extras.push('pool_timeout=30');
-  if (!extras.length) return url;
-  return `${url}${url.includes('?') ? '&' : '?'}${extras.join('&')}`;
+  try {
+    const parsed = new URL(url);
+    parsed.searchParams.delete('connection_limit');
+    parsed.searchParams.delete('pool_timeout');
+    return parsed.toString();
+  } catch {
+    return url
+      .replace(/([?&])connection_limit=[^&]*/g, '$1')
+      .replace(/([?&])pool_timeout=[^&]*/g, '$1')
+      .replace(/[?&]$/, '')
+      .replace('?&', '?');
+  }
 }
 
-const prismaConfig = {
-  log: process.env.NODE_ENV === 'development'
-    ? ['warn', 'error']
-    : ['warn', 'error'],
-  datasources: {
-    db: {
-      url: withPoolSettings(process.env.DATABASE_URL),
+let client;
+let clientUrl;
+
+function getClient() {
+  const connectionString = pgConnectionString(process.env.DATABASE_URL);
+  if (!connectionString) {
+    throw new Error('DATABASE_URL is not set');
+  }
+  if (client && clientUrl === connectionString) return client;
+
+  const adapter = new PrismaNeon({ connectionString });
+  const created = new PrismaClient({
+    adapter,
+    log: ['warn', 'error'],
+  });
+  // The Vercel handlers disconnect after every request. On a Worker that drops
+  // the only client in the isolate, so the next request has no pool.
+  if (isWorker()) {
+    created.$disconnect = async () => {};
+  }
+  client = created;
+  clientUrl = connectionString;
+  return client;
+}
+
+const prisma = new Proxy(
+  {},
+  {
+    get(_target, prop) {
+      if (prop === 'then') return undefined;
+      if (prop === '$disconnect') {
+        return async () => {
+          if (client && !isWorker()) await client.$disconnect();
+        };
+      }
+      const real = getClient();
+      const value = real[prop];
+      return typeof value === 'function' ? value.bind(real) : value;
     },
-  },
-};
-
-const globalForPrisma = typeof globalThis !== 'undefined' ? globalThis : global;
-
-const prisma = globalForPrisma.__prisma || new PrismaClient(prismaConfig);
-
-if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.__prisma = prisma;
-}
+  }
+);
 
 export async function withPrismaRetry(operation, attempts = 3) {
   let lastError;
@@ -44,9 +85,9 @@ export async function withPrismaRetry(operation, attempts = 3) {
   throw lastError;
 }
 
-if (typeof window === 'undefined') {
+if (!isWorker() && typeof process !== 'undefined' && typeof process.on === 'function') {
   process.on('beforeExit', async () => {
-    await prisma.$disconnect();
+    if (client) await client.$disconnect();
   });
 }
 

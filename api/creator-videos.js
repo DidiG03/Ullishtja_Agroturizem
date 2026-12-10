@@ -91,6 +91,12 @@ export default async function handler(req, res) {
 
   try {
     if (isBlobResource) {
+      if (globalThis.__UPLOADS) {
+        return res.status(400).json({
+          success: false,
+          error: 'Vercel Blob uploads are not used on Cloudflare. Upload with resource=upload or resource=multipart.',
+        });
+      }
       const body = await getJsonBody(req);
       if (body?.type !== 'blob.upload-completed' && !(await requireAdmin(req, res))) return;
       const { handleUpload } = await import('@vercel/blob/client');

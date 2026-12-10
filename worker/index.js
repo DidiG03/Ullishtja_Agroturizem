@@ -1,6 +1,23 @@
 import { googleReviewsResponse } from '../api/google-reviews.js';
 import { buildSitemap } from '../scripts/sitemap-xml.mjs';
+import { applyWorkerEnv, callHandler } from './call-handler.js';
+import { handleBlogUpload, handleCreatorUpload, isCreatorUpload, serveUpload } from './r2-storage.js';
 import { SECURITY_HEADERS } from './security-headers.js';
+import menuHandler from '../api/menu-complete.js';
+import reservationsHandler from '../api/reservations-complete.js';
+import blogHandler from '../api/blog.js';
+import creatorVideosHandler from '../api/creator-videos.js';
+import posHandler from '../api/pos.js';
+
+const API_HANDLERS = {
+  '/api/menu-complete': menuHandler,
+  '/api/reservations-complete': reservationsHandler,
+  '/api/reservations': reservationsHandler,
+  '/api/blog': blogHandler,
+  '/api/creator-videos': creatorVideosHandler,
+  '/api/pos': posHandler,
+  '/api/pos-menu': posHandler,
+};
 
 const LOCALIZED = new Set(['en', 'it']);
 
@@ -39,48 +56,18 @@ const HEALTH_CORS = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
 
-function unavailableApi(pathname) {
-  console.log(JSON.stringify({ event: 'api_not_on_worker', path: pathname }));
-  return Response.json(
-    {
-      success: false,
-      error:
-        'This API needs PostgreSQL (Prisma) and, for uploads, Vercel Blob. It is not running in the Worker. Set the API_ORIGIN variable to a Node server running server/index.js. See MIGRATION.md.',
-    },
-    { status: 501, headers: { 'Cache-Control': 'no-store' } }
-  );
-}
-
-async function proxyApi(request, env) {
-  const origin = String(env.API_ORIGIN || '').replace(/\/$/, '');
-  if (!origin) return null;
-
-  const incoming = new URL(request.url);
-  let target;
-  try {
-    target = new URL(`${incoming.pathname}${incoming.search}`, origin);
-  } catch {
-    return Response.json(
-      { success: false, error: 'API_ORIGIN is not a valid URL' },
-      { status: 500, headers: { 'Cache-Control': 'no-store' } }
-    );
+async function routeDatabaseApi(request, env) {
+  applyWorkerEnv(env);
+  const url = new URL(request.url);
+  if (url.pathname === '/api/blog/upload') return handleBlogUpload(request, env);
+  if (url.pathname === '/api/creator-videos' && isCreatorUpload(request, url)) {
+    return handleCreatorUpload(request, env);
   }
-
-  try {
-    return await fetch(new Request(target, request));
-  } catch (error) {
-    console.error(
-      JSON.stringify({
-        event: 'api_proxy_failed',
-        path: incoming.pathname,
-        message: error.message,
-      })
-    );
-    return Response.json(
-      { success: false, error: 'API origin request failed' },
-      { status: 502, headers: { 'Cache-Control': 'no-store' } }
-    );
+  const handler = API_HANDLERS[url.pathname];
+  if (!handler) {
+    return Response.json({ success: false, error: 'Not found' }, { status: 404, headers: { 'cache-control': 'no-store' } });
   }
+  return callHandler(handler, request);
 }
 
 function reviewsCacheKey(requestUrl) {
@@ -164,8 +151,11 @@ export default {
     }
 
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
-      const proxied = await proxyApi(request, env);
-      return proxied || unavailableApi(url.pathname);
+      return routeDatabaseApi(request, env);
+    }
+
+    if (url.pathname.startsWith('/uploads/')) {
+      return serveUpload(request, env);
     }
 
     return ensureSecurityHeaders(await env.ASSETS.fetch(request));

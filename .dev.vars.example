@@ -1,13 +1,12 @@
 # Copy to .dev.vars for `wrangler dev`. .dev.vars is gitignored.
 # Leave a value empty to omit it. Do not put real secrets in this file.
+# Names match the Vercel project. The R2 bucket binding does not go here.
 
-# Optional. When set, /api/* routes that are not implemented in the Worker
-# are proxied to this origin (no trailing path). Example:
-# API_ORIGIN=https://api.example.com
-API_ORIGIN=
+DATABASE_URL=
+CLERK_SECRET_KEY=
+ADMIN_USER_IDS=
 
-# Google reviews. If these are empty, /api/google-reviews returns mock quotes,
-# which is the same fallback as the Vercel function.
+# Google reviews. If these are empty, /api/google-reviews returns mock quotes.
 GOOGLE_BUSINESS_ACCOUNT_ID=
 GOOGLE_BUSINESS_LOCATION_ID=
 GOOGLE_OAUTH_CLIENT_ID=

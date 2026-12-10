@@ -59,6 +59,22 @@ export async function storeCreatorVideoFromPath(tempPath, { mime, originalName, 
 }
 
 export async function storeCreatorPosterFromDataUrl(dataUrl) {
+  if (globalThis.__UPLOADS) {
+    const match = /^data:(image\/jpeg|image\/webp|image\/png);base64,([A-Za-z0-9+/=]+)$/i.exec(
+      String(dataUrl || '')
+    );
+    if (!match) throw new Error('Invalid poster image');
+    const buffer = Buffer.from(match[2], 'base64');
+    if (!buffer.length || buffer.length > 500_000) throw new Error('Poster image is too large');
+    const ext = match[1].includes('png') ? 'png' : match[1].includes('webp') ? 'webp' : 'jpg';
+    const filename = `creator-poster-${Date.now()}-${randomBytes(4).toString('hex')}.${ext}`;
+    const key = `creators/${filename}`;
+    await globalThis.__UPLOADS.put(key, buffer, {
+      httpMetadata: { contentType: match[1] },
+    });
+    return { url: `/uploads/${key}`, filename };
+  }
+
   const match = /^data:(image\/jpeg|image\/webp|image\/png);base64,([A-Za-z0-9+/=]+)$/i.exec(
     String(dataUrl || '')
   );
@@ -98,6 +114,12 @@ export async function storeCreatorPosterFromDataUrl(dataUrl) {
 
 export async function deleteCreatorVideoFile(url) {
   if (!url) return;
+
+  if (url.startsWith('/uploads/') && globalThis.__UPLOADS) {
+    const key = url.slice('/uploads/'.length);
+    if (key && !key.includes('..')) await globalThis.__UPLOADS.delete(key);
+    return;
+  }
 
   if (/blob\.vercel-storage\.com/i.test(url) && process.env.BLOB_READ_WRITE_TOKEN) {
     const { del } = await import('@vercel/blob');

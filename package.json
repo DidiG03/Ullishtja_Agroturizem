@@ -8,6 +8,8 @@
     "@fontsource/cormorant-garamond": "^5.2.11",
     "@fontsource/inter": "^5.2.8",
     "@fontsource/playfair-display": "^5.2.8",
+    "@neondatabase/serverless": "^1.0.2",
+    "@prisma/adapter-neon": "^6.10.1",
     "@prisma/client": "^6.10.1",
     "@testing-library/jest-dom": "^5.16.4",
     "@testing-library/react": "^13.3.0",
