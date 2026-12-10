@@ -1,9 +1,35 @@
 {
-	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "ullishtja-agroturizem",
-	"compatibility_date": "2026-10-02",
-	"assets": {
-		"directory": "./build",
-		"not_found_handling": "404-page"
-	}
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ullishtja-agroturizem",
+  "main": "worker/index.js",
+  // Newest date the workerd binary in wrangler 4.147.0 will start.
+  // Move this forward when Wrangler is upgraded.
+  "compatibility_date": "2026-10-08",
+  // Custom domains are intentionally not listed here. `npm run deploy` publishes
+  // the Worker only. Attach ullishtja-agroturizem.com and www afterwards, as
+  // described in MIGRATION.md, so the first deploy does not replace the Vercel
+  // DNS records.
+  "assets": {
+    "directory": "./build",
+    "binding": "ASSETS",
+    // Matches vercel.json `cleanUrls` + `trailingSlash: false`.
+    // /en serves build/en.html, /en/menu serves build/en/menu.html.
+    "html_handling": "drop-trailing-slash",
+    // The build writes build/404.html (the React not-found screen) for unknown
+    // URLs. Every real client route already has its own HTML file, so a
+    // fallback to index.html would serve the homepage with status 200.
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/", "/menu", "/api/*"]
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    }
+  }
 }

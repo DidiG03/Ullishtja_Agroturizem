@@ -16,24 +16,29 @@ function processReviews(reviews) {
     .sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
 }
 
-function hasBusinessProfileConfig() {
-  const accountId = process.env.GOOGLE_BUSINESS_ACCOUNT_ID;
-  const locationId = process.env.GOOGLE_BUSINESS_LOCATION_ID;
-  const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
-  const refreshToken = process.env.GOOGLE_OAUTH_REFRESH_TOKEN;
-
-  return Boolean(accountId && locationId && clientId && clientSecret && refreshToken);
+function readConfig(env, key) {
+  const value = env?.[key];
+  return value == null || value === '' ? undefined : value;
 }
 
-async function getBusinessProfileAccessToken() {
+function hasBusinessProfileConfig(env) {
+  return Boolean(
+    readConfig(env, 'GOOGLE_BUSINESS_ACCOUNT_ID') &&
+      readConfig(env, 'GOOGLE_BUSINESS_LOCATION_ID') &&
+      readConfig(env, 'GOOGLE_OAUTH_CLIENT_ID') &&
+      readConfig(env, 'GOOGLE_OAUTH_CLIENT_SECRET') &&
+      readConfig(env, 'GOOGLE_OAUTH_REFRESH_TOKEN')
+  );
+}
+
+async function getBusinessProfileAccessToken(env) {
   const response = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
-      client_id: process.env.GOOGLE_OAUTH_CLIENT_ID,
-      client_secret: process.env.GOOGLE_OAUTH_CLIENT_SECRET,
-      refresh_token: process.env.GOOGLE_OAUTH_REFRESH_TOKEN,
+      client_id: readConfig(env, 'GOOGLE_OAUTH_CLIENT_ID'),
+      client_secret: readConfig(env, 'GOOGLE_OAUTH_CLIENT_SECRET'),
+      refresh_token: readConfig(env, 'GOOGLE_OAUTH_REFRESH_TOKEN'),
       grant_type: 'refresh_token',
     }),
   });
@@ -61,15 +66,15 @@ function mapBusinessProfileReview(review) {
   };
 }
 
-async function fetchFromBusinessProfile() {
-  const accountId = process.env.GOOGLE_BUSINESS_ACCOUNT_ID;
-  const locationId = process.env.GOOGLE_BUSINESS_LOCATION_ID;
+async function fetchFromBusinessProfile(env) {
+  const accountId = readConfig(env, 'GOOGLE_BUSINESS_ACCOUNT_ID');
+  const locationId = readConfig(env, 'GOOGLE_BUSINESS_LOCATION_ID');
   const maxReviews = Math.min(
-    Math.max(parseInt(process.env.GOOGLE_REVIEWS_MAX || '50', 10), 1),
+    Math.max(parseInt(readConfig(env, 'GOOGLE_REVIEWS_MAX') || '50', 10), 1),
     250
   );
 
-  const accessToken = await getBusinessProfileAccessToken();
+  const accessToken = await getBusinessProfileAccessToken(env);
   const allReviews = [];
   let pageToken;
   let averageRating = 0;
@@ -142,56 +147,77 @@ async function fetchFromPlaces(placeId, apiKey) {
   };
 }
 
-export default async function handler(req, res) {
-  if (req.method !== 'GET') {
-    return res.status(405).json({ error: 'Method not allowed' });
+function jsonResponse(body, { status = 200, cacheControl } = {}) {
+  const headers = { 'Content-Type': 'application/json; charset=utf-8' };
+  if (cacheControl) headers['Cache-Control'] = cacheControl;
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+// Shared by the Vercel handler and the Cloudflare Worker. `env` is process.env
+// on Vercel and the Worker bindings on Cloudflare. Secrets are never hardcoded.
+export async function googleReviewsResponse(request, env) {
+  if (request.method !== 'GET') {
+    return jsonResponse({ error: 'Method not allowed' }, { status: 405 });
   }
 
   try {
-    const placeId = process.env.GOOGLE_PLACE_ID || process.env.REACT_APP_GOOGLE_PLACE_ID;
-    const apiKey = process.env.GOOGLE_PLACES_API_KEY;
+    const placeId = readConfig(env, 'GOOGLE_PLACE_ID') || readConfig(env, 'REACT_APP_GOOGLE_PLACE_ID');
+    const apiKey = readConfig(env, 'GOOGLE_PLACES_API_KEY');
 
-    if (hasBusinessProfileConfig()) {
+    if (hasBusinessProfileConfig(env)) {
       try {
-        const processedData = await fetchFromBusinessProfile();
-        res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
-        return res.status(200).json({
-          success: true,
-          data: processedData,
-          source: 'google_business_profile',
-        });
+        const processedData = await fetchFromBusinessProfile(env);
+        return jsonResponse(
+          { success: true, data: processedData, source: 'google_business_profile' },
+          { cacheControl: 'public, s-maxage=86400, stale-while-revalidate=604800' }
+        );
       } catch (businessProfileError) {
-        console.warn('Google Business Profile API failed, falling back to Places API:', businessProfileError.message);
+        console.warn(
+          JSON.stringify({
+            event: 'google_business_profile_failed',
+            message: businessProfileError.message,
+          })
+        );
       }
     }
 
     if (!placeId || !apiKey) {
-      console.warn('Missing Google Places configuration. Returning mock data.');
-      res.setHeader('Cache-Control', 'no-store');
-      return res.status(200).json({
-        success: true,
-        data: getMockReviewsData(),
-        source: 'mock',
-      });
+      console.warn(
+        JSON.stringify({ event: 'google_places_unconfigured', fallback: 'mock' })
+      );
+      return jsonResponse(
+        { success: true, data: getMockReviewsData(), source: 'mock' },
+        { cacheControl: 'no-store' }
+      );
     }
 
     const processedData = await fetchFromPlaces(placeId, apiKey);
-    res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
-
-    return res.status(200).json({
-      success: true,
-      data: processedData,
-      source: 'google_places',
-    });
+    return jsonResponse(
+      { success: true, data: processedData, source: 'google_places' },
+      { cacheControl: 'public, s-maxage=86400, stale-while-revalidate=604800' }
+    );
   } catch (error) {
-    console.error('Error fetching Google reviews:', error);
-    res.setHeader('Cache-Control', 'no-store');
-    return res.status(200).json({
-      success: true,
-      data: getMockReviewsData(),
-      source: 'mock_fallback',
-    });
+    console.error(
+      JSON.stringify({ event: 'google_reviews_failed', message: error.message })
+    );
+    return jsonResponse(
+      { success: true, data: getMockReviewsData(), source: 'mock_fallback' },
+      { cacheControl: 'no-store' }
+    );
   }
+}
+
+export default async function handler(req, res) {
+  const response = await googleReviewsResponse(
+    new Request('https://ullishtja-agroturizem.com/api/google-reviews', {
+      method: req.method || 'GET',
+    }),
+    process.env
+  );
+  const cacheControl = response.headers.get('Cache-Control');
+  if (cacheControl) res.setHeader('Cache-Control', cacheControl);
+  const body = await response.json();
+  return res.status(response.status).json(body);
 }
 
 // Mock reviews data for when API is not configured

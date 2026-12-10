@@ -25,6 +25,7 @@ process.env.NODE_ENV = 'test';
 const fs = require('fs');
 const path = require('path');
 const Module = require('module');
+const { pathToFileURL } = require('url');
 const { Writable } = require('stream');
 const babel = require('@babel/core');
 const { JSDOM } = require('jsdom');
@@ -242,6 +243,10 @@ async function main() {
   ['admin-login.html', 'dashboard.html'].forEach((file) =>
     writeFile(file, fillTemplate(template, { seoHtml: shellSeo, htmlLang: 'sq', heroPreloads: false }))
   );
+
+  // Same document as /api/sitemap. Workers serves this file at /sitemap.xml.
+  const { buildSitemap } = await import(pathToFileURL(path.join(ROOT, 'api', 'sitemap.js')).href);
+  writeFile('sitemap.xml', buildSitemap());
 }
 
 main()

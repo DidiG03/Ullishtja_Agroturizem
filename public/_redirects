@@ -1,0 +1,6 @@
+# vercel.json permanent redirects. Query-string rules (?lang=en, ?lang=it)
+# cannot be expressed here; worker/index.js handles those.
+# Static rules must come before splats.
+/blog / 301
+/blog/ / 301
+/blog/* / 301

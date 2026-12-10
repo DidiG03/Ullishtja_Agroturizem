@@ -28,11 +28,7 @@ function alternates(page) {
   return links.join('');
 }
 
-export default async function handler(req, res) {
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
-
+export function buildSitemap() {
   const urls = PAGES.flatMap((page) =>
     LANGUAGES.map(
       (language) => `
@@ -42,12 +38,18 @@ export default async function handler(req, res) {
     )
   ).join('');
 
-  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+  return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${urls}
 </urlset>
 `;
+}
+
+export default async function handler(req, res) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
 
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=3600');
-  return res.status(200).send(sitemap);
+  return res.status(200).send(buildSitemap());
 }

@@ -51,9 +51,8 @@
     "migrate-blog-schema": "node scripts/migrate-blog-schema.js",
     "setup": "npm install && npx prisma generate",
     "postinstall": "prisma generate",
-    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
+    "preview": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
   },
   "eslintConfig": {
