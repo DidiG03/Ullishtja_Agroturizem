@@ -244,8 +244,10 @@ async function main() {
     writeFile(file, fillTemplate(template, { seoHtml: shellSeo, htmlLang: 'sq', heroPreloads: false }))
   );
 
-  // Same document as /api/sitemap. Workers serves this file at /sitemap.xml.
-  const { buildSitemap } = await import(pathToFileURL(path.join(ROOT, 'api', 'sitemap.js')).href);
+  // Same document as /api/sitemap. The .mjs extension is ESM on every Node
+  // version; importing api/sitemap.js would fail on Node 22.0–22.6, which
+  // still parse extensionless .js as CommonJS.
+  const { buildSitemap } = await import(pathToFileURL(path.join(ROOT, 'scripts', 'sitemap-xml.mjs')).href);
   writeFile('sitemap.xml', buildSitemap());
 }
 

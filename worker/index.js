@@ -1,5 +1,5 @@
 import { googleReviewsResponse } from '../api/google-reviews.js';
-import { buildSitemap } from '../api/sitemap.js';
+import { buildSitemap } from '../scripts/sitemap-xml.mjs';
 import { SECURITY_HEADERS } from './security-headers.js';
 
 const LOCALIZED = new Set(['en', 'it']);
