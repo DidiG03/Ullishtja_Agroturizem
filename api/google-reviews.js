@@ -153,6 +153,12 @@ function jsonResponse(body, { status = 200, cacheControl } = {}) {
   return new Response(JSON.stringify(body), { status, headers });
 }
 
+// max-age is required: browsers ignore s-maxage, and a Worker response is not
+// stored in Cloudflare's cache from Cache-Control alone. The Worker Cache API
+// stores this response for a day. Mock and error responses stay no-store.
+const REVIEWS_CACHE_CONTROL =
+  'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800';
+
 // Shared by the Vercel handler and the Cloudflare Worker. `env` is process.env
 // on Vercel and the Worker bindings on Cloudflare. Secrets are never hardcoded.
 export async function googleReviewsResponse(request, env) {
@@ -169,7 +175,7 @@ export async function googleReviewsResponse(request, env) {
         const processedData = await fetchFromBusinessProfile(env);
         return jsonResponse(
           { success: true, data: processedData, source: 'google_business_profile' },
-          { cacheControl: 'public, s-maxage=86400, stale-while-revalidate=604800' }
+          { cacheControl: REVIEWS_CACHE_CONTROL }
         );
       } catch (businessProfileError) {
         console.warn(
@@ -194,15 +200,17 @@ export async function googleReviewsResponse(request, env) {
     const processedData = await fetchFromPlaces(placeId, apiKey);
     return jsonResponse(
       { success: true, data: processedData, source: 'google_places' },
-      { cacheControl: 'public, s-maxage=86400, stale-while-revalidate=604800' }
+      { cacheControl: REVIEWS_CACHE_CONTROL }
     );
   } catch (error) {
     console.error(
       JSON.stringify({ event: 'google_reviews_failed', message: error.message })
     );
+    // Not a successful review payload. The page treats success + data as real
+    // Google reviews, and falls back to its own placeholder quotes otherwise.
     return jsonResponse(
-      { success: true, data: getMockReviewsData(), source: 'mock_fallback' },
-      { cacheControl: 'no-store' }
+      { success: false, error: 'Google reviews are temporarily unavailable', source: 'error' },
+      { status: 502, cacheControl: 'no-store' }
     );
   }
 }

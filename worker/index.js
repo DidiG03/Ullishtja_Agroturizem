@@ -83,8 +83,45 @@ async function proxyApi(request, env) {
   }
 }
 
+function reviewsCacheKey(requestUrl) {
+  const url = new URL(requestUrl);
+  return new Request(new URL('/api/google-reviews', url.origin), { method: 'GET' });
+}
+
+function reviewsResponseIsCacheable(response) {
+  if (response.status !== 200) return false;
+  const cacheControl = response.headers.get('Cache-Control') || '';
+  if (/no-store|private|no-cache/i.test(cacheControl)) return false;
+  return /max-age=([1-9]\d*)/i.test(cacheControl);
+}
+
+// One shared edge entry for real Google reviews. A cache miss still calls
+// Google; mock and error responses are not stored.
+async function cachedGoogleReviews(request, env, ctx) {
+  if (request.method !== 'GET') return googleReviewsResponse(request, env);
+
+  const cacheKey = reviewsCacheKey(request.url);
+  try {
+    const cached = await caches.default.match(cacheKey);
+    if (cached) return cached;
+  } catch (error) {
+    console.error(JSON.stringify({ event: 'reviews_cache_read_failed', message: error.message }));
+  }
+
+  const response = await googleReviewsResponse(request, env);
+  if (reviewsResponseIsCacheable(response)) {
+    const stored = response.clone();
+    ctx.waitUntil(
+      caches.default.put(cacheKey, stored).catch((error) => {
+        console.error(JSON.stringify({ event: 'reviews_cache_write_failed', message: error.message }));
+      })
+    );
+  }
+  return response;
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const redirect = languageRedirect(url);
     if (redirect) return redirect;
@@ -110,7 +147,7 @@ export default {
     }
 
     if (url.pathname === '/api/google-reviews') {
-      return googleReviewsResponse(request, env);
+      return cachedGoogleReviews(request, env, ctx);
     }
 
     if (url.pathname === '/api/sitemap') {
