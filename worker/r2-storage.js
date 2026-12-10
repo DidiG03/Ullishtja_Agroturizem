@@ -2,15 +2,37 @@ import { getAdminUserId } from '../api/lib/adminAuth.js';
 
 const MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
 
+const RASTER_IMAGES = {
+  'image/jpeg': 'image/jpeg',
+  'image/jpg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+  'image/gif': 'image/gif',
+};
+
+const VIDEOS = {
+  'video/mp4': { mime: 'video/mp4', ext: 'mp4' },
+  'video/webm': { mime: 'video/webm', ext: 'webm' },
+  'video/quicktime': { mime: 'video/quicktime', ext: 'mov' },
+};
+
+const SAFE_MEDIA = new Set([
+  ...Object.values(RASTER_IMAGES),
+  ...Object.values(VIDEOS).map((video) => video.mime),
+]);
+
 function parseDataUrl(dataUrl) {
-  const match = String(dataUrl || '').match(/^data:(image\/[\w+.-]+);base64,(.+)$/s);
+  const match = String(dataUrl || '').match(/^data:(image\/[a-z0-9.+-]+);base64,([a-z0-9+/=\s]+)$/i);
   if (!match) return null;
-  return { mime: match[1], buffer: Buffer.from(match[2], 'base64') };
+  const mime = RASTER_IMAGES[match[1].toLowerCase()];
+  if (!mime) return null;
+  return { mime, buffer: Buffer.from(match[2].replace(/\s/g, ''), 'base64') };
 }
 
-function isAllowedVideoType(mime, filename = '') {
-  if (['video/mp4', 'video/webm', 'video/quicktime'].includes(mime)) return true;
-  return /\.(mp4|webm|mov)$/i.test(filename);
+// The declared type has to be a real video type. A .mp4 name does not make
+// text/html safe, because these files are served from the site origin.
+function videoType(mime) {
+  return VIDEOS[String(mime || '').toLowerCase()] || null;
 }
 
 const UPLOAD_PREFIX = '/uploads/';
@@ -93,7 +115,9 @@ export async function handleBlogUpload(request, env) {
     if (contentType.includes('application/json')) {
       const body = await request.json();
       const parsed = parseDataUrl(body.dataUrl);
-      if (!parsed) return json({ success: false, error: 'Invalid dataUrl' }, 400);
+      if (!parsed) {
+        return json({ success: false, error: 'Invalid image. Use JPEG, PNG, WebP, or GIF.' }, 400);
+      }
       if (parsed.buffer.length > 6 * 1024 * 1024) {
         return json(
           { success: false, error: 'Image is too large. Use a smaller file or paste a hosted Image URL.' },
@@ -108,8 +132,8 @@ export async function handleBlogUpload(request, env) {
       if (!file || typeof file === 'string') {
         return json({ success: false, error: 'No image file provided' }, 400);
       }
-      const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
-      if (!allowed.includes(file.type)) {
+      mime = RASTER_IMAGES[String(file.type || '').toLowerCase()];
+      if (!mime) {
         return json(
           { success: false, error: 'Invalid file type. Only JPEG, PNG, WebP, and GIF are allowed.' },
           400
@@ -122,7 +146,6 @@ export async function handleBlogUpload(request, env) {
         );
       }
       bytes = await file.arrayBuffer();
-      mime = file.type;
     }
 
     // sharp is a native module and does not run in Workers. The file is stored
@@ -144,7 +167,8 @@ export async function handleBlogUpload(request, env) {
 }
 
 async function storeVideoFile(bucket, file) {
-  if (!isAllowedVideoType(file.type, file.name)) {
+  const video = videoType(file.type);
+  if (!video) {
     return json({ success: false, error: 'Invalid file type. Use MP4, WebM, or MOV.' }, 400);
   }
   if (file.size > SINGLE_VIDEO_LIMIT) {
@@ -159,10 +183,9 @@ async function storeVideoFile(bucket, file) {
   if (file.size > MAX_VIDEO_BYTES) {
     return json({ success: false, error: 'Video is too large. Maximum size is 1 GB.' }, 413);
   }
-  const ext = (file.name.match(/\.(mp4|webm|mov)$/i) || [null, file.type === 'video/webm' ? 'webm' : file.type === 'video/quicktime' ? 'mov' : 'mp4'])[1];
-  const filename = `creator-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+  const filename = `creator-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${video.ext}`;
   const bytes = await file.arrayBuffer();
-  const stored = await putObject(bucket, objectKey('creators', filename), bytes, file.type || 'video/mp4', bytes.byteLength);
+  const stored = await putObject(bucket, objectKey('creators', filename), bytes, video.mime, bytes.byteLength);
   return json({ success: true, data: stored });
 }
 
@@ -225,15 +248,14 @@ async function handleMultipart(request, env, url) {
 
   const body = await request.json();
   if (body.action === 'create') {
-    if (body.contentType && !isAllowedVideoType(body.contentType, body.filename || '')) {
+    const video = videoType(body.contentType);
+    if (!video) {
       return json({ success: false, error: 'Invalid file type. Use MP4, WebM, or MOV.' }, 400);
     }
-    const ext = String(body.filename || '').match(/\.(mp4|webm|mov)$/i);
-    const suffix = ext ? ext[1].toLowerCase() : body.contentType === 'video/webm' ? 'webm' : body.contentType === 'video/quicktime' ? 'mov' : 'mp4';
-    const filename = `creator-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${suffix}`;
+    const filename = `creator-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${video.ext}`;
     const key = objectKey('creators', safeFileName(filename, 'video.mp4'));
     const created = await env.UPLOADS.createMultipartUpload(key, {
-      httpMetadata: { contentType: body.contentType || 'video/mp4' },
+      httpMetadata: { contentType: video.mime },
     });
     return json({ success: true, data: { key: created.key, uploadId: created.uploadId } });
   }
@@ -305,6 +327,21 @@ export async function serveUpload(request, env) {
   headers.set('etag', object.httpEtag);
   headers.set('accept-ranges', 'bytes');
   headers.set('cache-control', 'public, max-age=604800');
+  // Objects are on the site origin. A stored SVG or HTML file would run as a
+  // document. Only the raster and video types are served inline, and nosniff
+  // stops the browser from ignoring that type.
+  const storedType = (headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  const safeType = storedType === 'image/jpg' ? 'image/jpeg' : storedType;
+  headers.set('x-content-type-options', 'nosniff');
+  headers.set('content-security-policy', "default-src 'none'; sandbox");
+  headers.set('x-frame-options', 'DENY');
+  if (SAFE_MEDIA.has(safeType)) {
+    headers.set('content-type', safeType);
+    headers.set('content-disposition', 'inline');
+  } else {
+    headers.set('content-type', 'application/octet-stream');
+    headers.set('content-disposition', 'attachment');
+  }
   if (object.range && object.size != null) {
     const offset = object.range.offset ?? 0;
     const length = object.range.length ?? object.size - offset;

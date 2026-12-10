@@ -13,7 +13,11 @@ export const LOCAL_VIDEO_DIR = path.join(process.cwd(), 'uploads', 'creator-vide
 
 export function isAllowedVideoType(mime, filename = '') {
   if (mime && ALLOWED_TYPES.has(mime)) return true;
-  return /\.(mp4|webm|mov)$/i.test(filename);
+  // An empty browser type can fall back to the extension. A declared type that
+  // is not a video, such as text/html, never becomes one because the file is
+  // named .mp4.
+  if (!mime) return /\.(mp4|webm|mov)$/i.test(filename);
+  return false;
 }
 
 function extensionFor(mime, originalName = '') {
