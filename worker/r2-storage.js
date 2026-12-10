@@ -309,6 +309,13 @@ async function handleMultipart(request, env, url) {
   return json({ success: false, error: 'Unknown multipart action' }, 400);
 }
 
+// R2 fills object.range even when the client asked for the whole object.
+// A 206 in that case makes the browser treat a full file as a partial body.
+export function statusForUpload(rangeHeader, object) {
+  if (!rangeHeader || !object?.range || object.size == null) return 200;
+  return 206;
+}
+
 export async function serveUpload(request, env) {
   if (!env.UPLOADS) return json({ success: false, error: 'Upload storage is not configured' }, 503);
   const url = new URL(request.url);
@@ -356,7 +363,7 @@ export async function serveUpload(request, env) {
     headers.set('content-type', 'application/octet-stream');
     headers.set('content-disposition', 'attachment');
   }
-  if (object.range && object.size != null) {
+  if (statusForUpload(rangeHeader, object) === 206) {
     const offset = object.range.offset ?? 0;
     const length = object.range.length ?? object.size - offset;
     const end = offset + length - 1;

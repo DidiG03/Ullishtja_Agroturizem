@@ -116,9 +116,12 @@ The Worker runs the same handlers as Vercel. There is no separate Node host and 
 
 Existing `blob.vercel-storage.com` URLs stay in the database until you run the copy. After Vercel pauses, those public URLs can stop working. `scripts/migrate-blob-to-r2.mjs` lists every Blob, copies it into `ullishtja-uploads` under the same path, and with `--rewrite` points the database at `/uploads/…`, which this Worker serves. It reads `.env.migrate` and is not run by the build.
 
+The 24 blobs are already in R2. Their keys are the pathnames with leading slashes removed, all from `https://8bnkism1egh4p3gu.public.blob.vercel-storage.com`. Rewriting the database does not need the R2 credentials.
+
 ```bash
-node scripts/migrate-blob-to-r2.mjs            # copy files only
-node scripts/migrate-blob-to-r2.mjs --rewrite  # copy, then update URLs
+node scripts/migrate-blob-to-r2.mjs                 # copy files (Blob token + R2 credentials)
+node scripts/migrate-blob-to-r2.mjs --dry-run       # print row counts, write nothing (DATABASE_URL only)
+node scripts/migrate-blob-to-r2.mjs --rewrite-only  # point stored URLs at /uploads/… (DATABASE_URL only)
 ```
 
 The public reservation form in `src/App.js` is commented out. The contact section is a WhatsApp link, not a POST. There is no cron and no image-optimization route.
