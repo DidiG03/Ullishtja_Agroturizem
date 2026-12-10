@@ -1,5 +1,5 @@
 import { Readable } from 'node:stream';
-import { resetPrismaClient } from '../src/lib/prisma.js';
+import { resetPrismaClient, runWithPrismaClient } from '../src/lib/prisma.js';
 
 const ENV_KEYS = [
   'DATABASE_URL',
@@ -34,7 +34,22 @@ export function applyWorkerEnv(env) {
 }
 
 // Runs an existing Vercel (req, res) handler and returns a Fetch Response.
+// The Prisma client is created inside this request and is not visible to others.
 export async function callHandler(handler, request) {
+  try {
+    return await runWithPrismaClient(() => invokeHandler(handler, request));
+  } catch (error) {
+    if (error?.message === 'DATABASE_URL is not set') {
+      return Response.json(
+        { success: false, error: 'DATABASE_URL is not set' },
+        { status: 500, headers: { 'cache-control': 'no-store' } }
+      );
+    }
+    throw error;
+  }
+}
+
+async function invokeHandler(handler, request) {
   const url = new URL(request.url);
   const headers = {};
   request.headers.forEach((value, key) => {

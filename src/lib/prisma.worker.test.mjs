@@ -28,3 +28,27 @@ test('each Worker request drops the cached Prisma client', async () => {
   assert.equal(prismaModule.hasCachedPrismaClient(), false);
   prismaModule.resetPrismaClient();
 });
+
+test('concurrent requests each get their own Prisma client', async () => {
+  process.env.DATABASE_URL = 'postgresql://user:pass@127.0.0.1:5432/ullishtja';
+  const { runWithPrismaClient, currentPrismaClient } = await import('./prisma.js');
+  const seen = [];
+
+  await Promise.all([
+    runWithPrismaClient(async () => {
+      const mine = currentPrismaClient();
+      seen.push(mine);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      assert.equal(currentPrismaClient(), mine);
+    }),
+    runWithPrismaClient(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      seen.push(currentPrismaClient());
+    }),
+  ]);
+
+  assert.equal(seen.length, 2);
+  assert.notEqual(seen[0], seen[1]);
+  assert.ok(seen[0]);
+  assert.ok(seen[1]);
+});

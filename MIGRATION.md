@@ -49,7 +49,7 @@ Database and admin. Production is Neon Postgres. The checked-in migration script
 Two Prisma settings are required on Workers, and both are covered by `src/lib/prisma.worker.test.js`:
 
 - Prisma 6.10.1 ignores the adapter unless `generator` in `prisma/schema.prisma` sets `previewFeatures = ["driverAdapters"]`. Without that line, `new PrismaClient({ adapter })` still uses the Rust engine and every database route returns 500.
-- A Prisma client must not be reused across Worker requests. The Neon socket belongs to the request that opened it, and a later request fails with `Cannot perform I/O on behalf of a different request`. `applyWorkerEnv` calls `resetPrismaClient()` first so each request builds a new client. Do not cache the client on `globalThis` for the life of the isolate.
+- A Prisma client must not be reused across Worker requests, including two requests in flight in the same isolate. The Neon socket belongs to the request that opened it, and another request fails with `Cannot perform I/O on behalf of a different request`. `callHandler` runs each request inside `runWithPrismaClient()`, which stores that request's client in `AsyncLocalStorage`. Clearing one module-level variable at the start of a request is not enough, because the other request would still be using it.
 
 - `DATABASE_URL` — the Vercel `DATABASE_URL` (postgresql://)
 - `CLERK_SECRET_KEY` — Vercel `CLERK_SECRET_KEY`

@@ -1,9 +1,9 @@
 import apiClient from '../utils/apiClient';
 import { getApiAuthHeader } from '../utils/apiAuth';
 
-// One request through the Worker stays under Cloudflare's upload limit.
-// Larger clips are sent in 8 MB parts to R2 multipart upload.
-const SINGLE_UPLOAD_LIMIT = 80 * 1024 * 1024;
+// A Worker isolate has 128 MB. A multipart form plus a second copy of the file
+// does not fit for an 80 MB clip, so only small files use one request.
+const SINGLE_UPLOAD_LIMIT = 8 * 1024 * 1024;
 const PART_SIZE = 8 * 1024 * 1024;
 
 async function uploadWithXhr(url, file, onProgress) {
@@ -115,6 +115,13 @@ async function uploadMultipart(file, onProgress) {
   const parts = [];
   let offset = 0;
   let partNumber = 1;
+  const abortUpload = () =>
+    fetch(`${apiClient.baseUrl}/api/creator-videos?resource=multipart`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeader },
+      body: JSON.stringify({ action: 'abort', key, uploadId }),
+    }).catch(() => {});
+
   try {
     while (offset < file.size) {
       const chunk = file.slice(offset, Math.min(offset + PART_SIZE, file.size));
@@ -136,26 +143,22 @@ async function uploadMultipart(file, onProgress) {
         stage: 'upload',
       });
     }
-  } catch (error) {
-    await fetch(`${apiClient.baseUrl}/api/creator-videos?resource=multipart`, {
+
+    const doneResponse = await fetch(`${apiClient.baseUrl}/api/creator-videos?resource=multipart`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeader },
-      body: JSON.stringify({ action: 'abort', key, uploadId }),
-    }).catch(() => {});
+      body: JSON.stringify({ action: 'complete', key, uploadId, parts, size: file.size }),
+    });
+    const done = await doneResponse.json();
+    if (!doneResponse.ok || !done.success) {
+      throw new Error(done.error || 'Upload failed');
+    }
+    onProgress?.({ percent: 100, loaded: file.size, total: file.size, stage: 'save' });
+    return done.data;
+  } catch (error) {
+    await abortUpload();
     throw error;
   }
-
-  const doneResponse = await fetch(`${apiClient.baseUrl}/api/creator-videos?resource=multipart`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...authHeader },
-    body: JSON.stringify({ action: 'complete', key, uploadId, parts, size: file.size }),
-  });
-  const done = await doneResponse.json();
-  if (!doneResponse.ok || !done.success) {
-    throw new Error(done.error || 'Upload failed');
-  }
-  onProgress?.({ percent: 100, loaded: file.size, total: file.size, stage: 'save' });
-  return done.data;
 }
 
 const creatorVideoService = new CreatorVideoService();

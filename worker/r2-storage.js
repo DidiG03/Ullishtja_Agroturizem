@@ -36,7 +36,7 @@ function videoType(mime) {
 }
 
 const UPLOAD_PREFIX = '/uploads/';
-const SINGLE_VIDEO_LIMIT = 80 * 1024 * 1024;
+const SINGLE_VIDEO_LIMIT = 8 * 1024 * 1024;
 
 function json(body, status = 200, extraHeaders = {}) {
   return Response.json(body, {
@@ -184,8 +184,15 @@ async function storeVideoFile(bucket, file) {
     return json({ success: false, error: 'Video is too large. Maximum size is 1 GB.' }, 413);
   }
   const filename = `creator-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${video.ext}`;
-  const bytes = await file.arrayBuffer();
-  const stored = await putObject(bucket, objectKey('creators', filename), bytes, video.mime, bytes.byteLength);
+  // Stream the blob. Copying it with arrayBuffer() would hold a second copy
+  // beside the multipart form and can exhaust the 128 MB isolate.
+  const stored = await putObject(
+    bucket,
+    objectKey('creators', filename),
+    typeof file.stream === 'function' ? file.stream() : file,
+    video.mime,
+    file.size
+  );
   return json({ success: true, data: stored });
 }
 
@@ -267,12 +274,19 @@ async function handleMultipart(request, env, url) {
     if (!key.startsWith('creators/') || key.includes('..') || !uploadId || parts.length === 0) {
       return json({ success: false, error: 'Invalid complete request' }, 400);
     }
+    const upload = env.UPLOADS.resumeMultipartUpload(key, uploadId);
     if (Number(body.size) > MAX_VIDEO_BYTES) {
+      await upload.abort();
       return json({ success: false, error: 'Video is too large. Maximum size is 1 GB.' }, 413);
     }
-    await env.UPLOADS.resumeMultipartUpload(key, uploadId).complete(
-      parts.map((part) => ({ partNumber: Number(part.partNumber), etag: String(part.etag) }))
-    );
+    try {
+      await upload.complete(
+        parts.map((part) => ({ partNumber: Number(part.partNumber), etag: String(part.etag) }))
+      );
+    } catch (error) {
+      await upload.abort().catch(() => {});
+      throw error;
+    }
     return json({
       success: true,
       data: {

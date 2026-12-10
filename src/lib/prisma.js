@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { PrismaClient } from '@prisma/client';
 import { PrismaNeon } from '@prisma/adapter-neon';
 
@@ -30,9 +31,39 @@ export function pgConnectionString(url) {
 let client;
 let clientUrl;
 
-// Workers tie a client's sockets to the request that opened them. Reusing one
-// client across requests fails with "Cannot perform I/O on behalf of a
-// different request". applyWorkerEnv calls this at the start of each request.
+// One client per in-flight Worker request. A module-level client is shared by
+// every concurrent request in the isolate, and Workers then reject the query
+// with "Cannot perform I/O on behalf of a different request".
+const requestClients = new AsyncLocalStorage();
+
+function createClient(connectionString) {
+  const adapter = new PrismaNeon({ connectionString });
+  const created = new PrismaClient({
+    adapter,
+    log: ['warn', 'error'],
+  });
+  // Handlers call $disconnect in a finally block. That I/O belongs to this
+  // request; doing it from a later request is what the runtime rejects.
+  if (isWorker()) {
+    created.$disconnect = async () => {};
+  }
+  return created;
+}
+
+export function runWithPrismaClient(fn) {
+  const connectionString = pgConnectionString(process.env.DATABASE_URL);
+  if (!connectionString) {
+    throw new Error('DATABASE_URL is not set');
+  }
+  return requestClients.run(createClient(connectionString), fn);
+}
+
+export function currentPrismaClient() {
+  return requestClients.getStore() || null;
+}
+
+// Drops the Node/module cache. It does not disconnect a request-scoped client,
+// because that socket belongs to the request that opened it.
 export function resetPrismaClient() {
   client = undefined;
   clientUrl = undefined;
@@ -43,23 +74,19 @@ export function hasCachedPrismaClient() {
 }
 
 function getClient() {
+  const scoped = requestClients.getStore();
+  if (scoped) return scoped;
+  if (isWorker()) {
+    throw new Error('Prisma client is missing for this request');
+  }
+
   const connectionString = pgConnectionString(process.env.DATABASE_URL);
   if (!connectionString) {
     throw new Error('DATABASE_URL is not set');
   }
   if (client && clientUrl === connectionString) return client;
 
-  const adapter = new PrismaNeon({ connectionString });
-  const created = new PrismaClient({
-    adapter,
-    log: ['warn', 'error'],
-  });
-  // The Vercel handlers disconnect after every request. On a Worker that drops
-  // the only client in the isolate, so the next request has no pool.
-  if (isWorker()) {
-    created.$disconnect = async () => {};
-  }
-  client = created;
+  client = createClient(connectionString);
   clientUrl = connectionString;
   return client;
 }
@@ -71,7 +98,10 @@ const prisma = new Proxy(
       if (prop === 'then') return undefined;
       if (prop === '$disconnect') {
         return async () => {
-          if (client && !isWorker()) await client.$disconnect();
+          if (isWorker()) return;
+          const scoped = requestClients.getStore();
+          if (scoped) return scoped.$disconnect();
+          if (client) return client.$disconnect();
         };
       }
       const real = getClient();
