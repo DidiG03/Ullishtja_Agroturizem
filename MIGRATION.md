@@ -46,6 +46,11 @@ The menu pages embed the live menu while it is still reachable. Build before the
 
 Database and admin. Production is Neon Postgres. The checked-in migration script calls the production URL "the current Neon connection string", and `example.env` shows the same kind of `postgresql://` URL (not `prisma://` Accelerate and not Supabase). The Worker uses `@prisma/adapter-neon`, which speaks Neon's WebSocket driver and still supports the interactive transactions the menu import uses. `connection_limit` and `pool_timeout` on the URL are Prisma engine settings and are removed before the driver sees the string.
 
+Two Prisma settings are required on Workers, and both are covered by `src/lib/prisma.worker.test.js`:
+
+- Prisma 6.10.1 ignores the adapter unless `generator` in `prisma/schema.prisma` sets `previewFeatures = ["driverAdapters"]`. Without that line, `new PrismaClient({ adapter })` still uses the Rust engine and every database route returns 500.
+- A Prisma client must not be reused across Worker requests. The Neon socket belongs to the request that opened it, and a later request fails with `Cannot perform I/O on behalf of a different request`. `applyWorkerEnv` calls `resetPrismaClient()` first so each request builds a new client. Do not cache the client on `globalThis` for the life of the isolate.
+
 - `DATABASE_URL` — the Vercel `DATABASE_URL` (postgresql://)
 - `CLERK_SECRET_KEY` — Vercel `CLERK_SECRET_KEY`
 - `ADMIN_USER_IDS` — Vercel `ADMIN_USER_IDS` (comma-separated Clerk user ids). This is separate from the build-time `REACT_APP_ADMIN_USER_IDS`

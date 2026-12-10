@@ -30,6 +30,18 @@ export function pgConnectionString(url) {
 let client;
 let clientUrl;
 
+// Workers tie a client's sockets to the request that opened them. Reusing one
+// client across requests fails with "Cannot perform I/O on behalf of a
+// different request". applyWorkerEnv calls this at the start of each request.
+export function resetPrismaClient() {
+  client = undefined;
+  clientUrl = undefined;
+}
+
+export function hasCachedPrismaClient() {
+  return client != null;
+}
+
 function getClient() {
   const connectionString = pgConnectionString(process.env.DATABASE_URL);
   if (!connectionString) {

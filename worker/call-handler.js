@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { resetPrismaClient } from '../src/lib/prisma.js';
 
 const ENV_KEYS = [
   'DATABASE_URL',
@@ -17,6 +18,9 @@ const ENV_KEYS = [
 
 // Handlers read process.env. Copy the Worker bindings across before they run.
 export function applyWorkerEnv(env) {
+  // Drop any Prisma client left by a previous request before this request
+  // opens a Neon socket. See resetPrismaClient.
+  resetPrismaClient();
   for (const key of ENV_KEYS) {
     const value = env?.[key];
     if (value == null || value === '') continue;

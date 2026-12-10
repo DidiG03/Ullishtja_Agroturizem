@@ -2,7 +2,10 @@
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  // Prisma 6.10.1 ignores the Neon adapter unless this is set. Without it
+  // every database route on the Worker returns 500.
+  previewFeatures = ["driverAdapters"]
 }
 
 datasource db {
