@@ -184,12 +184,12 @@ async function storeVideoFile(bucket, file) {
     return json({ success: false, error: 'Video is too large. Maximum size is 1 GB.' }, 413);
   }
   const filename = `creator-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${video.ext}`;
-  // Stream the blob. Copying it with arrayBuffer() would hold a second copy
-  // beside the multipart form and can exhaust the 128 MB isolate.
+  // Pass the Blob. file.stream() has no known length, and R2 rejects that
+  // with a TypeError. arrayBuffer() would copy the file a second time.
   const stored = await putObject(
     bucket,
     objectKey('creators', filename),
-    typeof file.stream === 'function' ? file.stream() : file,
+    file,
     video.mime,
     file.size
   );
