@@ -8,10 +8,12 @@ class GoogleAdsService {
     // Conversion IDs from Google Ads
     this.conversions = {
       getDirections: 'AW-17442877024/SWLiC06_u4EbODctP1A',
-      reservation: 'AW-17442877024/RESERVATION_ID',
       phoneCall: 'AW-17442877024/5cBuCOq0tr8bEODctP1A',
-      contact: 'AW-17442877024/CONTACT_ID',
-      menuDownload: 'AW-17442877024/MENU_ID',
+      // No Google Ads conversion exists yet for reservations, WhatsApp/email
+      // contact or menu downloads: add its label here once one is created.
+      reservation: null,
+      contact: null,
+      menuDownload: null,
     };
   }
 
@@ -21,7 +23,7 @@ class GoogleAdsService {
 
   // Generic conversion tracking method
   trackConversion(conversionId, conversionValue = null, currency = 'EUR') {
-    if (!this.isGtagReady()) {
+    if (!conversionId || !this.isGtagReady()) {
       return;
     }
 
@@ -37,8 +39,6 @@ class GoogleAdsService {
       }
 
       window.gtag('event', 'conversion', conversionData);
-      
-      console.info('Google Ads conversion tracked:', conversionId);
     } catch (error) {
       console.error('Error tracking Google Ads conversion:', error);
     }
@@ -65,42 +65,6 @@ class GoogleAdsService {
     }
   }
 
-  // Track when someone requests directions (good intent signal)
-  trackGetDirections() {
-    this.trackConversion(this.conversions.getDirections);
-    
-    if (this.isGtagReady()) {
-      window.gtag('event', 'get_directions', {
-        event_category: 'Navigation',
-        event_label: 'Directions Requested'
-      });
-    }
-  }
-
-  // Track phone calls (high intent)
-  trackPhoneCall() {
-    this.trackConversion(this.conversions.phoneCall);
-    
-    if (this.isGtagReady()) {
-      window.gtag('event', 'phone_call', {
-        event_category: 'Contact',
-        event_label: 'Phone Call Initiated'
-      });
-    }
-  }
-
-  // Track contact form submissions
-  trackContactForm(formType = 'general') {
-    this.trackConversion(this.conversions.contact);
-    
-    if (this.isGtagReady()) {
-      window.gtag('event', 'contact_form', {
-        event_category: 'Contact',
-        event_label: `Contact Form - ${formType}`
-      });
-    }
-  }
-
   // Track menu downloads
   trackMenuDownload(menuType = 'complete') {
     this.trackConversion(this.conversions.menuDownload);
@@ -123,35 +87,9 @@ class GoogleAdsService {
     });
   }
 
-  // Track page views with enhanced data
-  trackPageView(pageName, pageCategory = 'Website') {
-    if (!this.isGtagReady()) return;
-
-    window.gtag('event', 'page_view', {
-      page_title: pageName,
-      page_category: pageCategory
-    });
-  }
-
   // Helper method to check if Google Ads is loaded
   isGoogleAdsLoaded() {
     return this.isGtagReady();
-  }
-
-  setupPhoneCallConversionTracking() {
-    if (this.initialized || typeof document === 'undefined') {
-      return;
-    }
-
-    document.addEventListener(
-      'click',
-      (event) => {
-        if (event.target.closest('[href*="tel:"]')) {
-          this.trackConversion(this.conversions.phoneCall);
-        }
-      },
-      { capture: true }
-    );
   }
 
   // Initialize enhanced tracking (call after gtag is loaded)
@@ -164,8 +102,6 @@ class GoogleAdsService {
       return;
     }
 
-    this.setupPhoneCallConversionTracking();
-    this.trackPageView('Home Page', 'Landing');
     this.initialized = true;
   }
 }

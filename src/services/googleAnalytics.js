@@ -1,6 +1,8 @@
 // Google Analytics 4 & Google Ads (gtag.js) for Ullishtja Agroturizem
 
 const GOOGLE_ADS_ID = 'AW-17442877024';
+// GA4 measurement ID (public, not a secret). The env var can override it.
+const GA4_MEASUREMENT_ID = 'G-WJRDH308YT';
 
 let gtagLoadPromise = null;
 
@@ -46,7 +48,7 @@ function loadGtagScript() {
 
 class GoogleAnalyticsService {
   constructor() {
-    this.trackingId = process.env.REACT_APP_GA_TRACKING_ID;
+    this.trackingId = process.env.REACT_APP_GA_TRACKING_ID || GA4_MEASUREMENT_ID;
     this.isEnabled = true;
     this.initialized = false;
   }
@@ -65,8 +67,10 @@ class GoogleAnalyticsService {
       window.gtag('config', GOOGLE_ADS_ID);
 
       if (this.trackingId) {
+        // This config sends the first page view. Later page changes inside the
+        // app are sent by GA4 itself (enhanced measurement, "page changes based
+        // on browser history events"), so the code sends no page_view of its own.
         window.gtag('config', this.trackingId, {
-          page_title: 'Ullishtja Agroturizem',
           custom_map: {
             custom_definition_1: 'language',
             custom_definition_2: 'menu_category',
@@ -84,29 +88,9 @@ class GoogleAnalyticsService {
     }
   }
 
-  // Track page views
-  trackPageView(pagePath, pageTitle, language = 'al') {
-    if (!this.initialized || !window.gtag) return;
-
-    try {
-      window.gtag('config', this.trackingId, {
-        page_path: pagePath,
-        page_title: pageTitle,
-        custom_definition_1: language
-      });
-
-      // Custom event for restaurant pages
-      window.gtag('event', 'page_view', {
-        page_title: pageTitle,
-        page_location: window.location.href,
-        page_path: pagePath,
-        language: language,
-        restaurant_name: 'Ullishtja Agroturizem'
-      });
-    } catch (error) {
-      console.error('Failed to track page view:', error);
-    }
-  }
+  // Page views reach GA4 without this (see initialize); sending one here
+  // as well would count every page twice.
+  trackPageView() {}
 
   // Track menu interactions
   trackMenuView(language = 'al', menuType = 'full') {
@@ -275,10 +259,9 @@ class GoogleAnalyticsService {
     if (!this.initialized || !window.gtag) return;
 
     try {
-      window.gtag('event', 'scroll', {
-        event_category: 'Engagement',
-        event_label: `${percentage}%`,
-        value: percentage
+      // Not 'scroll': GA4's own scroll event (at 90%) uses that name.
+      window.gtag('event', 'scroll_depth', {
+        percent_scrolled: percentage
       });
     } catch (error) {
       console.error('Failed to track scroll depth:', error);

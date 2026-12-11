@@ -1,6 +1,4 @@
-import React, { useCallback } from 'react';
-import googleAdsService from '../services/googleAdsService';
-import integratedAnalyticsService from '../services/integratedAnalytics';
+import React from 'react';
 import './FloatingWhatsApp.css';
 
 const WHATSAPP_NUMBER = '355684090405';
@@ -28,11 +26,6 @@ function FloatingWhatsApp({ currentLanguage = 'al', t }) {
 
   const href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(copy.message)}`;
 
-  const handleClick = useCallback(() => {
-    googleAdsService.trackContactForm('whatsapp');
-    integratedAnalyticsService.trackWhatsAppClick(currentLanguage);
-  }, [currentLanguage]);
-
   return (
     <a
       className="floating-whatsapp"
@@ -41,7 +34,6 @@ function FloatingWhatsApp({ currentLanguage = 'al', t }) {
       rel="noopener noreferrer"
       // Starts with the visible label, as screen-reader voice control expects.
       aria-label={`${copy.label} – WhatsApp`}
-      onClick={handleClick}
     >
       <span className="floating-whatsapp__icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
