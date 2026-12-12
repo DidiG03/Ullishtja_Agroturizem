@@ -152,7 +152,7 @@ const en = {
       },
       hours: {
         title: "Hours",
-        text: "Monday - Sunday\n10:00 AM - 10:00 PM"
+        text: "Monday - Sunday\n11:00 AM - 10:00 PM"
       },
       whatsapp: {
         title: "WhatsApp",

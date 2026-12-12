@@ -4,8 +4,12 @@ import { injectSpeedInsights } from '@vercel/speed-insights';
 
 class VercelAnalyticsService {
   constructor() {
-    this.analyticsEnabled = process.env.NODE_ENV === 'production' || process.env.REACT_APP_VERCEL_ANALYTICS_DEBUG === 'true';
-    this.speedInsightsEnabled = process.env.NODE_ENV === 'production' || process.env.REACT_APP_VERCEL_SPEED_INSIGHTS_DEBUG === 'true';
+    // Off by default: the site is hosted on Cloudflare, where Vercel's
+    // /_vercel/* scripts do not exist (every page logged two 404s). Set
+    // REACT_APP_VERCEL_ANALYTICS=true only when serving from Vercel again.
+    const onVercel = process.env.REACT_APP_VERCEL_ANALYTICS === 'true';
+    this.analyticsEnabled = onVercel || process.env.REACT_APP_VERCEL_ANALYTICS_DEBUG === 'true';
+    this.speedInsightsEnabled = onVercel || process.env.REACT_APP_VERCEL_SPEED_INSIGHTS_DEBUG === 'true';
     this.initialized = false;
   }
 

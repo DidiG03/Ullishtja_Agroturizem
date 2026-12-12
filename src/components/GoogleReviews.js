@@ -74,8 +74,11 @@ const ReviewCard = ({
   currentLanguage,
   shouldShowExpandButton,
   getTruncatedText,
+  isCopy = false,
 }) => (
-  <article className="review-card">
+  // The carousel repeats the reviews so it can loop; screen readers and the
+  // keyboard get only the first set.
+  <article className="review-card" aria-hidden={isCopy || undefined}>
     <div className="review-card-content">
       <div className="reviewer-avatar">
         {review.authorPhotoUrl ? (
@@ -122,6 +125,7 @@ const ReviewCard = ({
           <button
             type="button"
             className="expand-review-btn"
+            tabIndex={isCopy ? -1 : undefined}
             onClick={() => onToggleExpand(review.id)}
           >
             {isExpanded
@@ -290,6 +294,7 @@ const GoogleReviews = ({ currentLanguage, translations }) => {
                   currentLanguage={currentLanguage}
                   shouldShowExpandButton={shouldShowExpandButton}
                   getTruncatedText={getTruncatedText}
+                  isCopy={index >= reviews.length}
                 />
               ))}
             </div>
