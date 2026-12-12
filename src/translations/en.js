@@ -64,7 +64,9 @@ const en = {
       family: "Family Celebrations", 
       capacity: "Up to 60 guests"
     },
-    viewMenu: "Event's Menu"
+    viewMenu: "Event's Menu",
+    askEvent: "Ask about your event",
+    askEventMessage: "Hello! I'd like to ask about hosting an event at Ullishtja Agroturizem."
   },
   // A la Carte Section
   alacarte: {
@@ -184,7 +186,43 @@ const en = {
     ariaLabel: "Open WhatsApp to book a table",
     message: "Hello! I would like to book a table at Ullishtja Agroturizem."
   },
+  booking: {
+    eyebrow: "Ullishtja Agroturizem",
+    title: "Book a table",
+    close: "Close",
+    day: "Day",
+    today: "Today",
+    tomorrow: "Tomorrow",
+    otherDay: "Pick a date",
+    time: "Time",
+    guests: "Guests",
+    fewerGuests: "Fewer guests",
+    moreGuests: "More guests",
+    name: "Your name",
+    namePlaceholder: "Name and surname",
+    note: "Note",
+    optional: "(optional)",
+    notePlaceholder: "Birthday, high chair, terrace…",
+    largeGroup: "For groups of 9 or more we'll confirm the menu and seating with you on WhatsApp.",
+    submit: "Send on WhatsApp",
+    fineprint: "Opens WhatsApp with your request written. We reply to confirm your table.",
+    errors: {
+      time: "Choose a time.",
+      name: "Please write your name."
+    },
+    message: {
+      greeting: "Hello! I'd like to book a table at Ullishtja Agroturizem.",
+      date: "Date",
+      time: "Time",
+      guests: "Guests",
+      name: "Name",
+      note: "Note"
+    }
+  },
   menuPage: {
+    bookTitle: "Ready to taste it?",
+    bookText: "Book a table in under a minute. We confirm on WhatsApp.",
+    bookCta: "Book a table",
     title: "Menu",
     subtitle: "Fresh ingredients, traditional Albanian recipes",
     share: "Share",

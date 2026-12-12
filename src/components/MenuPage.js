@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { localizedPath, useTranslations } from '../i18n';
+import { openBooking } from '../utils/booking';
 import useLanguage from '../hooks/useLanguage';
 import MenuService from '../services/menuService';
 import integratedAnalyticsService from '../services/integratedAnalytics';
@@ -304,6 +305,19 @@ function MenuPage() {
             })}
           </div>
         </div>
+
+        <section className="menu-page-book" aria-labelledby="menu-page-book-title">
+          <h2 id="menu-page-book-title" className="menu-page-book__title">{copy.bookTitle}</h2>
+          <p className="menu-page-book__text">{copy.bookText}</p>
+          <button
+            type="button"
+            className="menu-page-book__btn"
+            aria-haspopup="dialog"
+            onClick={() => openBooking('menu_page')}
+          >
+            {copy.bookCta}
+          </button>
+        </section>
 
         {toast && (
           <div className="menu-page-toast" role="status">

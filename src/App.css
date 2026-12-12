@@ -2656,3 +2656,21 @@ html {
 .footer address {
   font-style: normal;
 }
+
+/* Events: "Ask about your event" sits under "Event's Menu" as the outline twin */
+.alacarte-cta .events-ask-btn,
+.events-ask-btn {
+  background: transparent;
+  color: var(--gold-ink);
+  border-color: var(--accent-gold);
+}
+
+.events-ask-btn:hover,
+.events-ask-btn:visited:hover {
+  background: var(--accent-gold);
+  color: var(--dark-bg);
+}
+
+.events-ask-btn:visited {
+  color: var(--gold-ink);
+}

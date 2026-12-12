@@ -63,7 +63,9 @@ const al = {
       family: "Festa Familjare",
       capacity: "Deri në 60 mysafirë"
     },
-    viewMenu: "Menuja e Eventeve"
+    viewMenu: "Menuja e Eventeve",
+    askEvent: "Pyesni për eventin tuaj",
+    askEventMessage: "Përshëndetje! Dua të pyes për organizimin e një eventi në Ullishtja Agroturizem."
   },
   // A la Carte Section
   alacarte: {
@@ -183,7 +185,43 @@ const al = {
     ariaLabel: "Hap WhatsApp për të rezervuar një tavolinë",
     message: "Përshëndetje! Dua të rezervoj një tavolinë në Ullishtja Agroturizem."
   },
+  booking: {
+    eyebrow: "Ullishtja Agroturizem",
+    title: "Rezervo një tavolinë",
+    close: "Mbyll",
+    day: "Dita",
+    today: "Sot",
+    tomorrow: "Nesër",
+    otherDay: "Zgjidh datën",
+    time: "Ora",
+    guests: "Persona",
+    fewerGuests: "Më pak persona",
+    moreGuests: "Më shumë persona",
+    name: "Emri juaj",
+    namePlaceholder: "Emër dhe mbiemër",
+    note: "Shënim",
+    optional: "(opsional)",
+    notePlaceholder: "Ditëlindje, karrige për fëmijë, tarracë…",
+    largeGroup: "Për grupe me 9 ose më shumë persona, menunë dhe vendet i konfirmojmë bashkë në WhatsApp.",
+    submit: "Dërgo në WhatsApp",
+    fineprint: "Hapet WhatsApp me kërkesën tuaj të shkruar. Ju përgjigjemi për të konfirmuar tavolinën.",
+    errors: {
+      time: "Zgjidhni orën.",
+      name: "Ju lutem shkruani emrin."
+    },
+    message: {
+      greeting: "Përshëndetje! Dua të rezervoj një tavolinë në Ullishtja Agroturizem.",
+      date: "Data",
+      time: "Ora",
+      guests: "Persona",
+      name: "Emri",
+      note: "Shënim"
+    }
+  },
   menuPage: {
+    bookTitle: "Gati ta provoni?",
+    bookText: "Rezervoni një tavolinë për më pak se një minutë. Konfirmojmë në WhatsApp.",
+    bookCta: "Rezervo një tavolinë",
     title: "Menuja",
     subtitle: "Përbërës të freskët, receta tradicionale shqiptare",
     share: "Ndaj",

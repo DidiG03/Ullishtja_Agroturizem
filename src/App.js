@@ -16,6 +16,7 @@ import FaqSection from './components/FaqSection';
 import AboutStoryVideo from './components/AboutStoryVideo';
 import MapEmbed from './components/MapEmbed';
 import { BUSINESS } from './seo/seo';
+import { openBookingFromLink, whatsappUrl } from './utils/booking';
 
 const GoogleReviews = React.lazy(() => import('./components/GoogleReviews'));
 // const Gallery = React.lazy(() => import('./components/Gallery')); // Temporarily disabled
@@ -136,7 +137,13 @@ function App() {
                   <span className="btn-text">{t.footer.directions}</span>
                 </a>
               </div>
-              <a href="#contact" className="cta-button primary hero-cta-reservations">
+              <a
+                href="#contact"
+                className="cta-button primary hero-cta-reservations"
+                aria-haspopup="dialog"
+                data-opens-booking
+                onClick={openBookingFromLink('hero')}
+              >
                 <span className="btn-text">{t.hero.cta}</span>
                 <span className="btn-arrow">→</span>
               </a>
@@ -238,6 +245,14 @@ function App() {
                   rel="noopener noreferrer"
                 >
                   {t.events.viewMenu}
+                </a>
+                <a
+                  href={whatsappUrl(t.events.askEventMessage)}
+                  className="mobile-menu-btn events-ask-btn"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t.events.askEvent}
                 </a>
               </div>
             </div>

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import LanguageSwitcher from './LanguageSwitcher';
 import FloatingWhatsApp from './FloatingWhatsApp';
+import BookingSheet from './BookingSheet';
 import { localizedPath, stripLanguagePrefix } from '../i18n';
 
 // Must match the logo preload in public/index.html.
@@ -133,6 +134,7 @@ function SiteNav({ t, currentLanguage, onLanguageChange }) {
       </div>
 
       <FloatingWhatsApp currentLanguage={currentLanguage} t={t} />
+      <BookingSheet currentLanguage={currentLanguage} t={t} />
     </>
   );
 }

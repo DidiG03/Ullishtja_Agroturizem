@@ -1,7 +1,6 @@
 import React from 'react';
+import { openBookingFromLink, whatsappUrl } from '../utils/booking';
 import './FloatingWhatsApp.css';
-
-const WHATSAPP_NUMBER = '355684090405';
 
 const FALLBACK = {
   al: {
@@ -24,7 +23,8 @@ const FALLBACK = {
 function FloatingWhatsApp({ currentLanguage = 'al', t }) {
   const copy = t?.whatsappFloat || FALLBACK[currentLanguage] || FALLBACK.al;
 
-  const href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(copy.message)}`;
+  // Opens the booking form; the WhatsApp link is the fallback without JavaScript.
+  const href = whatsappUrl(copy.message);
 
   return (
     <a
@@ -34,6 +34,9 @@ function FloatingWhatsApp({ currentLanguage = 'al', t }) {
       rel="noopener noreferrer"
       // Starts with the visible label, as screen-reader voice control expects.
       aria-label={`${copy.label} – WhatsApp`}
+      aria-haspopup="dialog"
+      data-opens-booking
+      onClick={openBookingFromLink('floating_button')}
     >
       <span className="floating-whatsapp__icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor">

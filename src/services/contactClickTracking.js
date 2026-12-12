@@ -20,6 +20,7 @@ const LINK_TYPES = [
 
 function linkPlacement(link) {
   if (link.closest('.floating-whatsapp')) return 'floating_button';
+  if (link.closest('#events')) return 'events';
   if (link.closest('footer')) return 'footer';
   if (link.closest('nav')) return 'navigation';
   const section = link.closest('section[id], [id]');
@@ -36,6 +37,9 @@ function pageLanguage() {
 function handleClick(event) {
   const link = event.target.closest && event.target.closest('a[href]');
   if (!link) return;
+
+  // Links that open the booking form are counted when the form is sent.
+  if (link.hasAttribute('data-opens-booking')) return;
 
   const href = link.getAttribute('href') || '';
   const type = LINK_TYPES.find(({ test }) => test(href));

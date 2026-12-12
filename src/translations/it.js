@@ -64,7 +64,9 @@ const it = {
       family: "Celebrazioni Familiari",
       capacity: "Fino a 60 ospiti"
     },
-    viewMenu: "Menu Eventi"
+    viewMenu: "Menu Eventi",
+    askEvent: "Chiedi per il tuo evento",
+    askEventMessage: "Buongiorno! Vorrei informazioni per organizzare un evento da Ullishtja Agroturizem."
   },
   // A la Carte Section
   alacarte: {
@@ -184,7 +186,43 @@ const it = {
     ariaLabel: "Apri WhatsApp per prenotare un tavolo",
     message: "Buongiorno! Vorrei prenotare un tavolo da Ullishtja Agroturizem."
   },
+  booking: {
+    eyebrow: "Ullishtja Agroturizem",
+    title: "Prenota un tavolo",
+    close: "Chiudi",
+    day: "Giorno",
+    today: "Oggi",
+    tomorrow: "Domani",
+    otherDay: "Scegli una data",
+    time: "Orario",
+    guests: "Persone",
+    fewerGuests: "Meno persone",
+    moreGuests: "Più persone",
+    name: "Il tuo nome",
+    namePlaceholder: "Nome e cognome",
+    note: "Nota",
+    optional: "(facoltativa)",
+    notePlaceholder: "Compleanno, seggiolone, terrazza…",
+    largeGroup: "Per gruppi di 9 o più persone confermiamo insieme menu e posti su WhatsApp.",
+    submit: "Invia su WhatsApp",
+    fineprint: "Si apre WhatsApp con la richiesta già scritta. Ti rispondiamo per confermare il tavolo.",
+    errors: {
+      time: "Scegli un orario.",
+      name: "Scrivi il tuo nome."
+    },
+    message: {
+      greeting: "Buongiorno! Vorrei prenotare un tavolo da Ullishtja Agroturizem.",
+      date: "Data",
+      time: "Orario",
+      guests: "Persone",
+      name: "Nome",
+      note: "Nota"
+    }
+  },
   menuPage: {
+    bookTitle: "Pronti ad assaggiare?",
+    bookText: "Prenota un tavolo in meno di un minuto. Confermiamo su WhatsApp.",
+    bookCta: "Prenota un tavolo",
     title: "Menu",
     subtitle: "Ingredienti freschi, ricette tradizionali albanesi",
     share: "Condividi",
