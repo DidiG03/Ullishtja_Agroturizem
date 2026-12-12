@@ -97,15 +97,6 @@ export const useAnalyticsTracking = () => {
     trackMenuCategory: (category, language) => 
       integratedAnalyticsService.trackMenuCategoryClick(category, language),
     
-    trackWhatsAppClick: (language) => 
-      integratedAnalyticsService.trackWhatsAppClick(language),
-    
-    trackPhoneClick: (language) => 
-      integratedAnalyticsService.trackPhoneClick(language),
-    
-    trackEmailClick: (language) => 
-      integratedAnalyticsService.trackEmailClick(language),
-    
     trackError: (errorType, errorMessage, pagePath, language) => 
       integratedAnalyticsService.trackError(errorType, errorMessage, pagePath, language),
     

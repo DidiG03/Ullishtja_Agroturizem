@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import googleReviewsService from '../services/googleReviews';
-import googleAdsService from '../services/googleAdsService';
 import LanguageSwitcher from './LanguageSwitcher';
 import { buildHomeHash, buildLangPath, LOGO_SRC, LOGO_SRCSET } from './SiteNav';
 import { BUSINESS } from '../seo/seo';
@@ -53,12 +52,12 @@ function SiteFooter({ t, currentLanguage, onLanguageChange }) {
                 </span>
               </address>
               <div className="contact-item">
-                <a href="tel:+355684090405" className="contact-value contact-link" onClick={() => googleAdsService.trackPhoneCall()}>
+                <a href="tel:+355684090405" className="contact-value contact-link">
                   +355 68 409 0405
                 </a>
               </div>
               <div className="contact-item">
-                <a href="mailto:hi@ullishtja-agroturizem.com" className="contact-value contact-link" onClick={() => googleAdsService.trackContactForm('email')}>
+                <a href="mailto:hi@ullishtja-agroturizem.com" className="contact-value contact-link">
                   hi@ullishtja-agroturizem.com
                 </a>
               </div>

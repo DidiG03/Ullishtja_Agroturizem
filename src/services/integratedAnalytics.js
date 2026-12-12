@@ -2,6 +2,7 @@
 import googleAnalyticsService from './googleAnalytics';
 import googleAdsService from './googleAdsService';
 import vercelAnalyticsService from './vercelAnalytics';
+import { installContactClickTracking } from './contactClickTracking';
 
 class IntegratedAnalyticsService {
   constructor() {
@@ -15,6 +16,7 @@ class IntegratedAnalyticsService {
     try {
       await googleAnalyticsService.initialize();
       googleAdsService.initialize();
+      installContactClickTracking();
       vercelAnalyticsService.initialize();
 
       this.initialized = true;
@@ -121,7 +123,8 @@ class IntegratedAnalyticsService {
   // Track language changes in both systems
   trackLanguageChange(fromLanguage, toLanguage) {
     try {
-      googleAnalyticsService.trackLanguageChange(fromLanguage, toLanguage);
+      // googleAnalyticsService takes the new language first.
+      googleAnalyticsService.trackLanguageChange(toLanguage, fromLanguage);
       vercelAnalyticsService.trackLanguageChange(fromLanguage, toLanguage);
     } catch (error) {
       console.error('Failed to track language change:', error);
@@ -135,34 +138,6 @@ class IntegratedAnalyticsService {
       vercelAnalyticsService.trackPDFDownload(menuType, language);
     } catch (error) {
       console.error('Failed to track PDF download:', error);
-    }
-  }
-
-  // Track contact interactions in both systems
-  trackWhatsAppClick(language = 'al') {
-    try {
-      googleAnalyticsService.trackWhatsAppClick(language);
-      vercelAnalyticsService.trackContactInteraction('whatsapp');
-    } catch (error) {
-      console.error('Failed to track WhatsApp click:', error);
-    }
-  }
-
-  trackPhoneClick(language = 'al') {
-    try {
-      googleAnalyticsService.trackPhoneClick(language);
-      vercelAnalyticsService.trackContactInteraction('phone');
-    } catch (error) {
-      console.error('Failed to track phone click:', error);
-    }
-  }
-
-  trackEmailClick(language = 'al') {
-    try {
-      googleAnalyticsService.trackEmailClick(language);
-      vercelAnalyticsService.trackContactInteraction('email');
-    } catch (error) {
-      console.error('Failed to track email click:', error);
     }
   }
 

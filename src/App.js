@@ -1,13 +1,11 @@
-import React, { useEffect, Suspense, useCallback } from 'react';
+import React, { useEffect, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import './App.css';
 import { localizedPath, useTranslations } from './i18n';
 import useLanguage from './hooks/useLanguage';
-import googleAdsService from './services/googleAdsService';
 import useScrollOptimization from './hooks/useScrollOptimization';
 import useHashScroll from './hooks/useHashScroll';
 import useMobileOptimizations from './hooks/useMobileOptimizations';
-import { useAnalyticsTracking } from './hooks/useGoogleAnalytics';
 import SEOHead from './components/SEOHead';
 import SiteNav from './components/SiteNav';
 import SiteFooter from './components/SiteFooter';
@@ -28,7 +26,6 @@ const MobileLoadingOptimizer = React.lazy(() => import('./components/MobileLoadi
 
 function App() {
   const { language: currentLanguage, changeLanguage: switchLanguage } = useLanguage();
-  const analytics = useAnalyticsTracking();
 
 
   useScrollOptimization();
@@ -39,20 +36,8 @@ function App() {
 
   // Removed localization helpers (unused)
 
-  // Handle directions click with conversion tracking
-  const handleDirectionsClick = useCallback(() => {
-    googleAdsService.trackGetDirections();
-  }, []);
-
-  // Handle phone call click with conversion tracking
-  const handlePhoneClick = useCallback(() => {
-    googleAdsService.trackPhoneCall();
-  }, []);
-
-  // Handle email click with conversion tracking
-  const handleEmailClick = useCallback(() => {
-    googleAdsService.trackContactForm('email');
-  }, []);
+  // WhatsApp, phone, directions and email taps are tracked for every link at
+  // once in services/contactClickTracking.js.
 
   // Cleanup effect for modal state
   useEffect(() => {
@@ -63,12 +48,8 @@ function App() {
     };
   }, [enableBodyScroll]);
 
-  const changeLanguage = useCallback((lang) => {
-    if (lang !== currentLanguage) {
-      analytics.trackLanguageChange(lang, currentLanguage);
-    }
-    switchLanguage(lang);
-  }, [currentLanguage, analytics, switchLanguage]);
+  // Language switches are tracked in useLanguage, on every page.
+  const changeLanguage = switchLanguage;
 
   const menuPath = localizedPath('/menu', currentLanguage);
 
@@ -151,7 +132,6 @@ function App() {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="cta-button secondary"
-                  onClick={handleDirectionsClick}
                 >
                   <span className="btn-text">{t.footer.directions}</span>
                 </a>
@@ -363,7 +343,6 @@ function App() {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="contact-map-btn contact-map-btn-primary"
-                  onClick={handleDirectionsClick}
                 >
                   Google Maps
                 </a>
@@ -381,14 +360,14 @@ function App() {
             <div className="contact-info-grid">
               <article className="contact-info-card">
                 <h3 className="contact-block-title">{t.contact.info.phone.title}</h3>
-                <a href="tel:+355684090405" className="contact-info-value" onClick={handlePhoneClick}>
+                <a href="tel:+355684090405" className="contact-info-value">
                   {t.contact.info.phone.text}
                 </a>
               </article>
 
               <article className="contact-info-card">
                 <h3 className="contact-block-title">{t.contact.info.email.title}</h3>
-                <a href="mailto:hi@ullishtja-agroturizem.com" className="contact-info-value" onClick={handleEmailClick}>
+                <a href="mailto:hi@ullishtja-agroturizem.com" className="contact-info-value">
                   {t.contact.info.email.text}
                 </a>
               </article>
@@ -412,10 +391,6 @@ function App() {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="contact-info-value"
-                  onClick={() => {
-                    googleAdsService.trackContactForm('whatsapp');
-                    analytics.trackEvent('contact', 'whatsapp_click', 'contact_section');
-                  }}
                 >
                   {t.contact.info.whatsapp.text}
                 </a>
@@ -562,7 +537,7 @@ function App() {
                         <div className="notice-text">
                           <strong>Large Group Reservation</strong>
                           <p>For groups of 9+ guests, please contact us directly for special arrangements:</p>
-                          <a href="tel:+355684090405" className="contact-link" onClick={handlePhoneClick}>📞 +355 68 409 0405</a>
+                          <a href="tel:+355684090405" className="contact-link">📞 +355 68 409 0405</a>
                         </div>
                       </div>
                     </div>
